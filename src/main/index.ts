@@ -1,0 +1,243 @@
+/** 主进程入口：托盘窗口管理 + 边缘悬停轮询 + IPC */
+import { app, BrowserWindow, clipboard, ipcMain, screen, nativeImage, shell, globalShortcut } from 'electron';
+import * as path from 'path';
+import { computeGeometry, pickDisplay, pointInRect, isFullscreen, Geometry } from './geometry';
+import * as store from './store';
+import { IPC, TrayItem } from '../shared/types';
+
+let trayWindow: BrowserWindow | null = null;
+let expanded = false;
+let suspended = false;
+let geometry: Geometry | null = null;
+let pollTimer: NodeJS.Timeout | null = null;
+let collapseTimer: NodeJS.Timeout | null = null;
+
+// 编译后 __dirname = dist/main/main，html 被复制到 dist/renderer/renderer
+const TRAY_HTML = `file://${path.join(__dirname, '../../renderer/renderer/tray.html')}`;
+
+function createTrayWindow(): void {
+  const cfg = store.getConfig();
+  const display = pickDisplay(cfg);
+  geometry = computeGeometry(cfg, display);
+  const w = geometry.window;
+
+  trayWindow = new BrowserWindow({
+    show: false,
+    x: w.x, y: w.y, width: w.width, height: w.height,
+    transparent: true,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: false,
+    focusable: true,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'trayPreload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  trayWindow.loadURL(TRAY_HTML);
+  trayWindow.setAlwaysOnTop(true, 'screen-saver');
+  trayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  // 初始穿透：鼠标事件穿过窗口，不挡底下应用
+  trayWindow.setIgnoreMouseEvents(true, { forward: true });
+  trayWindow.showInactive();
+
+  trayWindow.on('closed', () => { trayWindow = null; });
+  pushState();
+}
+
+/** 向渲染进程推送状态 + 条目 */
+function pushState(): void {
+  if (!trayWindow || trayWindow.isDestroyed()) return;
+  trayWindow.webContents.send(IPC.STATE, {
+    expanded, suspended, geometry, config: store.getConfig()
+  });
+  trayWindow.webContents.send(IPC.ITEMS_CHANGED, store.getItems());
+}
+
+/** 展开托盘 */
+function expand(): void {
+  if (!trayWindow || expanded) return;
+  expanded = true;
+  const cfg = store.getConfig();
+  const display = pickDisplay(cfg);
+  geometry = computeGeometry(cfg, display);
+  const c = geometry.card;
+  trayWindow.setBounds({ x: c.x, y: c.y, width: c.width, height: c.height });
+  trayWindow.setIgnoreMouseEvents(false);
+  pushState();
+}
+
+/** 收起托盘 */
+function collapse(instant = false): void {
+  if (!trayWindow || !expanded) return;
+  expanded = false;
+  if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = null; }
+  trayWindow.setIgnoreMouseEvents(true, { forward: true });
+  if (geometry) {
+    const c = geometry.collapsed;
+    trayWindow.setBounds({ x: c.x, y: c.y, width: c.width, height: c.height });
+  }
+  pushState();
+  // 收起后触发一次剪贴板采集（对照 V52 的 220ms 后 Be()）
+  setTimeout(() => {
+    if (!expanded && store.captureClipboard()) pushState();
+  }, 220);
+}
+
+/**
+ * 边缘悬停轮询（对照 V52 的 40ms In() 定时器）。
+ * 用透明窗口 + setIgnoreMouseEvents 穿透，无需系统鼠标钩子。
+ */
+function startPolling(): void {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if (!trayWindow || trayWindow.isDestroyed() || suspended) return;
+    const cfg = store.getConfig();
+    if (!geometry) return;
+
+    // 全屏判定（V52 的坑：这里默认关闭，避免误判）
+    if (cfg.pauseOnFullscreen && isFullscreen(pickDisplay(cfg))) {
+      if (expanded) collapse();
+      return;
+    }
+
+    const pt = screen.getCursorScreenPoint();
+    const inHit = pointInRect(pt.x, pt.y, geometry.hit, 0);
+
+    if (!expanded && inHit) {
+      expand();
+    } else if (expanded) {
+      const inCard = pointInRect(pt.x, pt.y, geometry.card, 40);
+      if (!inCard) {
+        if (!collapseTimer) {
+          collapseTimer = setTimeout(() => {
+            collapseTimer = null;
+            if (expanded) collapse();
+          }, cfg.collapseDelay);
+        }
+      } else if (collapseTimer) {
+        clearTimeout(collapseTimer);
+        collapseTimer = null;
+      }
+    }
+  }, 40);
+}
+
+/** 注册 IPC */
+function registerIPC(): void {
+  ipcMain.on(IPC.ENGAGE, () => { expand(); });
+  ipcMain.on(IPC.DISENGAGE, () => { if (!expanded) collapse(); });
+  ipcMain.on(IPC.EXPAND, () => { expand(); });
+  ipcMain.on(IPC.COLLAPSE, () => { collapse(); });
+
+  ipcMain.handle(IPC.GET_ITEMS, () => store.getItems());
+  ipcMain.handle(IPC.GET_CONFIG, () => store.getConfig());
+  ipcMain.handle(IPC.SET_CONFIG, (_e, patch) => {
+    const cfg = store.setConfig(patch);
+    if (geometry) {
+      const display = pickDisplay(cfg);
+      geometry = computeGeometry(cfg, display);
+      if (!expanded && trayWindow) {
+        const c = geometry.collapsed;
+        trayWindow.setBounds({ x: c.x, y: c.y, width: c.width, height: c.height });
+      }
+    }
+    pushState();
+    return cfg;
+  });
+
+  ipcMain.on(IPC.COPY_ITEM, (_e, id: string) => {
+    const item = store.getItems().find(i => i.id === id);
+    if (!item) return;
+    if (item.kind === 'text' && item.text) {
+      clipboard.writeText(item.text);
+    } else if (item.kind === 'image' && item.imagePath) {
+      clipboard.writeImage(nativeImage.createFromPath(item.imagePath));
+    } else if (item.kind === 'files' && item.files) {
+      clipboard.writeBuffer('FileNameW', bufferFromPaths(item.files));
+    }
+  });
+
+  ipcMain.on(IPC.OPEN_ITEM, (_e, id: string) => {
+    const item = store.getItems().find(i => i.id === id);
+    if (!item) return;
+    if (item.kind === 'files' && item.files?.length) shell.openPath(item.files[0]);
+    else if (item.kind === 'image' && item.imagePath) shell.openPath(item.imagePath);
+    else if (item.kind === 'text' && item.text) {
+      // 文本用系统默认文本编辑器打开（写临时文件）
+      const fs = require('fs');
+      const os = require('os');
+      const p = path.join(os.tmpdir(), `clipboard-relay-${id.slice(0, 8)}.txt`);
+      fs.writeFileSync(p, item.text, 'utf-8');
+      shell.openPath(p);
+    }
+  });
+
+  ipcMain.on(IPC.DELETE_ITEM, (_e, id: string) => {
+    store.deleteItem(id);
+    pushState();
+  });
+}
+
+/** Windows 剪贴板 CF_HDROP 格式（简化版，供复制文件用） */
+function bufferFromPaths(files: string[]): Buffer {
+  const paths = files.map(f => f + '\0').join('') + '\0';
+  const buf = Buffer.alloc(20 + paths.length * 2);
+  let off = 0;
+  buf.writeUInt32LE(20, off); off += 4;      // header size
+  buf.writeUInt32LE(0, off); off += 4;       // flags
+  buf.writeUInt32LE(0, off); off += 4;       // wDragImage
+  buf.writeUInt32LE(0, off); off += 4;       // iDragImage
+  buf.writeUInt32LE(files.length, off); off += 4; // file count
+  // 简化：直接写宽字符路径（真实 CF_HDROP 需 DROPFILES 结构，阶段二完善）
+  for (const f of files) {
+    buf.write(f + '\0', off, 'utf16le');
+    off += (f.length + 1) * 2;
+  }
+  return buf;
+}
+
+/** 全局快捷键：默认 Alt+Shift+V 呼出（阶段一提供基础唤起） */
+function registerHotkey(): void {
+  globalShortcut.unregisterAll();
+  try {
+    globalShortcut.register('Alt+Shift+V', () => {
+      if (expanded) collapse(); else expand();
+    });
+  } catch (e) {
+    console.warn('快捷键注册失败', e);
+  }
+}
+
+app.whenReady().then(() => {
+  // 单实例
+  const gotLock = app.requestSingleInstanceLock();
+  if (!gotLock) { app.quit(); return; }
+
+  app.on('second-instance', () => { if (trayWindow) expand(); });
+
+  createTrayWindow();
+  registerIPC();
+  startPolling();
+  registerHotkey();
+
+  // 启动时先采集一次剪贴板
+  setTimeout(() => { if (store.captureClipboard()) pushState(); }, 300);
+
+  app.on('activate', () => { if (!trayWindow) createTrayWindow(); });
+});
+
+app.on('window-all-closed', () => { /* 常驻后台，不退出 */ });
+app.on('before-quit', () => {
+  if (pollTimer) clearInterval(pollTimer);
+  globalShortcut.unregisterAll();
+});

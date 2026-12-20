@@ -1,0 +1,66 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: rgba(28, 30, 40, 0.92);
+  color: #e8e9f0;
+  font-size: 13px;
+  user-select: none;
+}
+#app { height: 100%; display: flex; flex-direction: column; }
+
+.bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  -webkit-app-region: drag;
+}
+.title { font-weight: 600; font-size: 13px; }
+.count {
+  background: #5b6ef5; color: #fff; border-radius: 10px;
+  padding: 1px 7px; font-size: 11px;
+}
+.icon-btn {
+  -webkit-app-region: no-drag;
+  background: rgba(255,255,255,0.08); color: #e8e9f0;
+  border: none; border-radius: 5px; padding: 3px 9px;
+  cursor: pointer; font-size: 12px;
+}
+.icon-btn:hover { background: rgba(255,255,255,0.16); }
+#btn-close { margin-left: auto; font-size: 16px; line-height: 1; }
+
+.list { flex: 1; overflow-y: auto; padding: 8px; }
+.list::-webkit-scrollbar { width: 6px; }
+.list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+
+.item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; margin-bottom: 6px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px; cursor: pointer;
+  transition: background 0.15s;
+}
+.item:hover { background: rgba(255,255,255,0.12); }
+.thumb {
+  width: 40px; height: 40px; flex: 0 0 40px;
+  border-radius: 6px; object-fit: cover;
+  background: rgba(255,255,255,0.05);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; overflow: hidden;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.meta { flex: 1; min-width: 0; }
+.label {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  line-height: 1.4;
+}
+.sub { color: #8a8fa8; font-size: 11px; margin-top: 2px; }
+.del {
+  opacity: 0; color: #ff7a7a; font-size: 16px; padding: 0 4px;
+}
+.item:hover .del { opacity: 1; }
+
+.empty {
+  display: none; text-align: center; color: #6a6f88;
+  padding: 40px 20px; font-size: 12px;
+}
