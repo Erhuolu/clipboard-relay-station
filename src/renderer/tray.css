@@ -1,4 +1,5 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --accent: #8a6cf0; }
 html, body { height: 100%; overflow: hidden; }
 body {
   font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
@@ -20,7 +21,7 @@ body {
 }
 .title { font-weight: 600; font-size: 13px; }
 .count {
-  background: #5b6ef5; color: #fff; border-radius: 10px;
+  background: var(--accent); color: #fff; border-radius: 10px;
   padding: 1px 7px; font-size: 11px;
 }
 .icon-btn {
@@ -70,11 +71,11 @@ body {
 }
 
 /* 拖入文件时高亮整个托盘 */
-body.drag-over { background: #25304a; }
+body.drag-over { background: #262438; }
 body.drag-over::after {
   content: '松手放入'; position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  color: #8fb4ff; font-size: 16px; font-weight: 600;
-  border: 2px dashed #5b6ef5; border-radius: 10px;
+  color: var(--accent); font-size: 16px; font-weight: 600;
+  border: 2px dashed var(--accent); border-radius: 10px;
   pointer-events: none;
 }

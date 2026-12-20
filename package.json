@@ -1,6 +1,6 @@
 {
   "name": "clipboard-relay-station",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "复制中转站 - 屏幕边缘悬停唤出的复制中转托盘（独立桌面应用）",
   "main": "dist/main/main/index.js",
   "author": "Erhuolu",

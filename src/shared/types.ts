@@ -26,6 +26,9 @@ export interface TrayItem {
 /** 贴边方向 */
 export type Edge = 'right' | 'left' | 'top';
 
+/** 主题颜色（对照 V52 的 5 色） */
+export type Theme = 'azure' | 'mint' | 'violet' | 'amber' | 'rose';
+
 /** 应用配置 */
 export interface AppConfig {
   edge: Edge;
@@ -39,33 +42,51 @@ export interface AppConfig {
   pauseOnFullscreen: boolean;
   /** 自动采集剪贴板 */
   autoCapture: boolean;
-  theme: string;
-  /** 透明度 0.25~1 */
+  /** 主题颜色 */
+  theme: Theme;
+  /** 托盘不透亮度 0.4~1（1=完全不透明，不会透光） */
   opacity: number;
   /** 展开延迟 ms */
   expandDelay: number;
   /** 收起延迟 ms */
   collapseDelay: number;
-  /** 保留小时数 */
+  /** 保留小时数，0=永不 */
   retentionHours: number;
   sortMode: 'added' | 'name';
+  /** 长文件名悬停显示完整名称（title 提示） */
   listMode: boolean;
+  /** —— 以下为 v0.3.0 对照 V52 面板新增 —— */
+  /** 专属托管目录路径 */
+  vaultDir: string;
+  /** 托管目录是否已启用 */
+  vaultEnabled: boolean;
+  /** 实时归档（阶段三功能，面板标注规划中） */
+  realtimeArchive: boolean;
+  /** 开机自动启动 */
+  autoLaunch: boolean;
+  /** 弹出/弹回快捷键（Electron accelerator 字符串） */
+  hotkey: string;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
   edge: 'right',
   width: 400,
-  heightRatio: 0.6,
+  heightRatio: 0.75,
   scope: 'cursor',
   pauseOnFullscreen: false,
   autoCapture: true,
-  theme: 'azure',
-  opacity: 0.72,
+  theme: 'violet',
+  opacity: 1,
   expandDelay: 80,
-  collapseDelay: 200,
-  retentionHours: 2,
+  collapseDelay: 400,
+  retentionHours: 1,
   sortMode: 'added',
-  listMode: false
+  listMode: true,
+  vaultDir: '',
+  vaultEnabled: false,
+  realtimeArchive: false,
+  autoLaunch: false,
+  hotkey: 'Alt+Shift+V'
 };
 
 /** IPC 通道名 */
@@ -83,6 +104,8 @@ export const IPC = {
   OPEN_SETTINGS: 'tray:open-settings',
   GET_CONFIG: 'cfg:get',
   SET_CONFIG: 'cfg:set',
+  PICK_VAULT_DIR: 'cfg:pick-vault-dir',
+  OPEN_VAULT_DIR: 'cfg:open-vault-dir',
   // 主 → 渲染
   STATE: 'tray:state',
   ITEMS_CHANGED: 'tray:items-changed'

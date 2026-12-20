@@ -1,5 +1,5 @@
 /** 主进程入口：托盘窗口管理 + 边缘悬停轮询 + IPC */
-import { app, BrowserWindow, clipboard, ipcMain, screen, nativeImage, shell, globalShortcut } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, screen, nativeImage, shell, globalShortcut, dialog } from 'electron';
 import * as path from 'path';
 import { computeGeometry, pickDisplay, pointInRect, isFullscreen, Geometry } from './geometry';
 import * as store from './store';
@@ -51,6 +51,8 @@ function createTrayWindow(): void {
   trayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
   // 初始穿透：鼠标事件穿过窗口，不挡底下应用
   trayWindow.setIgnoreMouseEvents(true, { forward: true });
+  // 应用不透明度（1 = 完全不透明，避免透光）
+  try { trayWindow.setOpacity(cfg.opacity); } catch { /* ignore */ }
   trayWindow.showInactive();
 
   trayWindow.on('closed', () => { trayWindow = null; });
@@ -65,12 +67,12 @@ function openSettings(): void {
   }
   if (expanded) collapse();
   settingsWindow = new BrowserWindow({
-    width: 620, height: 720,
-    title: '复制中转站 · 设置',
+    width: 560, height: 860,
+    title: '复制中转站 · 托盘设置',
     resizable: false,
     minimizable: false,
     autoHideMenuBar: true,
-    backgroundColor: '#0f1117',
+    backgroundColor: '#f6f5fc',
     webPreferences: {
       preload: path.join(__dirname, 'settingsPreload.js'),
       contextIsolation: true,
@@ -182,6 +184,7 @@ function registerIPC(): void {
   ipcMain.handle(IPC.GET_CONFIG, () => store.getConfig());
   ipcMain.handle(IPC.SET_CONFIG, (_e, patch) => {
     const cfg = store.setConfig(patch);
+    applyConfigEffects(patch);
     // 影响几何/位置的字段变化 → 重建托盘窗口（贴边、宽度、高度、跟随显示器）
     if ('edge' in patch || 'width' in patch || 'heightRatio' in patch || 'scope' in patch) {
       expanded = false;
@@ -198,6 +201,22 @@ function registerIPC(): void {
     }
     pushState();
     return cfg;
+  });
+
+  // 选择托管目录
+  ipcMain.handle(IPC.PICK_VAULT_DIR, async () => {
+    const res = await dialog.showOpenDialog({
+      title: '选择专属托管目录',
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (res.canceled || !res.filePaths.length) return null;
+    return res.filePaths[0];
+  });
+
+  // 打开托管目录
+  ipcMain.on(IPC.OPEN_VAULT_DIR, () => {
+    const dir = store.getConfig().vaultDir;
+    if (dir) shell.openPath(dir);
   });
 
   ipcMain.on(IPC.COPY_ITEM, (_e, id: string) => {
@@ -262,15 +281,29 @@ function bufferFromPaths(files: string[]): Buffer {
   return buf;
 }
 
-/** 全局快捷键：默认 Alt+Shift+V 呼出（阶段一提供基础唤起） */
+/** 全局快捷键：读配置值，支持设置面板修改 */
 function registerHotkey(): void {
   globalShortcut.unregisterAll();
+  const cfg = store.getConfig();
   try {
-    globalShortcut.register('Alt+Shift+V', () => {
+    const ok = globalShortcut.register(cfg.hotkey, () => {
       if (expanded) collapse(); else expand();
     });
+    if (!ok) console.warn('快捷键注册失败（可能被占用）:', cfg.hotkey);
   } catch (e) {
     console.warn('快捷键注册失败', e);
+  }
+}
+
+/** 配置变化带来的副作用：开机自启、快捷键、透明度、几何 */
+function applyConfigEffects(patch: Partial<import('../shared/types').AppConfig>): void {
+  const cfg = store.getConfig();
+  if ('autoLaunch' in patch) {
+    try { app.setLoginItemSettings({ openAtLogin: cfg.autoLaunch }); } catch { /* ignore */ }
+  }
+  if ('hotkey' in patch) registerHotkey();
+  if ('opacity' in patch && trayWindow && !trayWindow.isDestroyed()) {
+    try { trayWindow.setOpacity(cfg.opacity); } catch { /* ignore */ }
   }
 }
 

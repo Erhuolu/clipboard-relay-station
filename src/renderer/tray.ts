@@ -1,10 +1,17 @@
 /** 托盘渲染进程逻辑：条目列表 + 单击复制 + 双击打开 */
 import { TrayItem } from '../shared/types';
 
+interface TrayConfig {
+  theme: string;
+  listMode: boolean;
+  opacity: number;
+}
+interface TrayState { config: TrayConfig; expanded: boolean; suspended: boolean }
+
 declare global {
   interface Window {
     api: {
-      onState: (cb: (s: unknown) => void) => void;
+      onState: (cb: (s: TrayState) => void) => void;
       onItems: (cb: (items: TrayItem[]) => void) => void;
       getItems: () => Promise<TrayItem[]>;
       getConfig: () => Promise<unknown>;
@@ -23,6 +30,18 @@ declare global {
 const listEl = document.getElementById('list')!;
 const countEl = document.getElementById('count')!;
 const emptyEl = document.getElementById('empty')!;
+
+/** 主题强调色映射（对照设置面板 5 色） */
+const THEME_COLORS: Record<string, string> = {
+  azure: '#4f8cff', mint: '#34b58a', violet: '#8a6cf0', amber: '#e8973a', rose: '#e2698f'
+};
+let longNameHover = true;
+
+/** 应用主题色到托盘（改 CSS 变量，不破坏 body 不透明） */
+function applyTheme(theme: string): void {
+  const color = THEME_COLORS[theme] || THEME_COLORS.violet;
+  document.documentElement.style.setProperty('--accent', color);
+}
 
 function kindIcon(kind: string): string {
   return kind === 'text' ? '📝' : kind === 'image' ? '🖼️' : '📁';
@@ -61,6 +80,7 @@ function render(items: TrayItem[]): void {
     const label = document.createElement('div');
     label.className = 'label';
     label.textContent = item.label || '(空)';
+    if (longNameHover && item.label) label.title = item.label;
     const sub = document.createElement('div');
     sub.className = 'sub';
     sub.textContent = `${item.kind === 'text' ? '文本' : item.kind === 'image' ? '图片' : '文件'} · ${timeAgo(item.createdAt)}`;
@@ -88,8 +108,19 @@ function render(items: TrayItem[]): void {
   }
 }
 
+window.api.onState((s) => {
+  if (s.config) {
+    applyTheme(s.config.theme);
+    longNameHover = s.config.listMode !== false;
+  }
+});
 window.api.onItems(render);
 window.api.getItems().then(render);
+window.api.getConfig().then((c: unknown) => {
+  const cfg = c as Partial<TrayConfig>;
+  if (cfg.theme) applyTheme(cfg.theme);
+  if (typeof cfg.listMode === 'boolean') longNameHover = cfg.listMode;
+});
 
 document.getElementById('btn-close')?.addEventListener('click', () => window.api.collapse());
 document.getElementById('btn-settings')?.addEventListener('click', () => window.api.openSettings());
