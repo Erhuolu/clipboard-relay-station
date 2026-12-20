@@ -79,6 +79,8 @@ export const IPC = {
   COPY_ITEM: 'tray:copy-item',
   OPEN_ITEM: 'tray:open-item',
   DELETE_ITEM: 'tray:delete-item',
+  ADD_FILES: 'tray:add-files',
+  OPEN_SETTINGS: 'tray:open-settings',
   GET_CONFIG: 'cfg:get',
   SET_CONFIG: 'cfg:set',
   // 主 → 渲染

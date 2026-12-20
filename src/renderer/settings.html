@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>复制中转站 · 设置</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>设置</h1>
+      <span class="sub">调整托盘的互动行为，改动即时生效</span>
+    </header>
+
+    <section>
+      <h2>位置与尺寸</h2>
+      <div class="row">
+        <label>托盘贴边</label>
+        <div class="seg" id="seg-edge">
+          <button data-value="right">右边缘</button>
+          <button data-value="left">左边缘</button>
+          <button data-value="top">顶部</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>跟随显示器</label>
+        <div class="seg" id="seg-scope">
+          <button data-value="cursor">鼠标所在屏</button>
+          <button data-value="primary">主显示器</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>托盘宽度 <b id="v-width">400</b> px</label>
+        <input type="range" id="width" min="280" max="600" step="10">
+      </div>
+      <div class="row">
+        <label>托盘高度 <b id="v-height">60</b>% 屏高</label>
+        <input type="range" id="heightRatio" min="30" max="90" step="5">
+      </div>
+    </section>
+
+    <section>
+      <h2>互动行为</h2>
+      <div class="row">
+        <label>弹出延迟 <b id="v-expand">80</b> ms</label>
+        <input type="range" id="expandDelay" min="0" max="500" step="20">
+      </div>
+      <div class="row">
+        <label>收起延迟 <b id="v-collapse">200</b> ms</label>
+        <input type="range" id="collapseDelay" min="100" max="1000" step="50">
+      </div>
+      <div class="row toggle">
+        <label>自动采集剪贴板<span class="hint">复制的文字/图片自动进托盘</span></label>
+        <input type="checkbox" id="autoCapture">
+      </div>
+      <div class="row toggle">
+        <label>全屏时暂停<span class="hint">可能有误判，默认关闭</span></label>
+        <input type="checkbox" id="pauseOnFullscreen">
+      </div>
+    </section>
+
+    <section>
+      <h2>条目</h2>
+      <div class="row">
+        <label>保留时长</label>
+        <select id="retentionHours">
+          <option value="0">永久</option>
+          <option value="1">1 小时</option>
+          <option value="2">2 小时</option>
+          <option value="6">6 小时</option>
+          <option value="24">1 天</option>
+          <option value="168">7 天</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>排序</label>
+        <div class="seg" id="seg-sort">
+          <button data-value="added">最近添加</button>
+          <button data-value="name">按名称</button>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <button id="btn-reset" class="ghost">恢复默认</button>
+      <button id="btn-close" class="primary">完成</button>
+    </footer>
+  </div>
+  <script src="settings.js"></script>
+</body>
+</html>

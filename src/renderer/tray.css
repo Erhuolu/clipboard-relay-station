@@ -2,10 +2,14 @@
 html, body { height: 100%; overflow: hidden; }
 body {
   font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-  background: rgba(28, 30, 40, 0.92);
+  /* 关键：必须完全不透明。窗口 transparent:true 时，body 的 alpha 会透出底下窗口内容 */
+  background: #1c1e28;
   color: #e8e9f0;
   font-size: 13px;
   user-select: none;
+  position: relative;
+  /* 圆角靠裁剪，避免透明窗口露底 */
+  border-radius: 10px;
 }
 #app { height: 100%; display: flex; flex-direction: column; }
 
@@ -63,4 +67,14 @@ body {
 .empty {
   display: none; text-align: center; color: #6a6f88;
   padding: 40px 20px; font-size: 12px;
+}
+
+/* 拖入文件时高亮整个托盘 */
+body.drag-over { background: #25304a; }
+body.drag-over::after {
+  content: '松手放入'; position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: #8fb4ff; font-size: 16px; font-weight: 600;
+  border: 2px dashed #5b6ef5; border-radius: 10px;
+  pointer-events: none;
 }

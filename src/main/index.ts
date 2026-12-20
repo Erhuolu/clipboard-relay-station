@@ -6,14 +6,17 @@ import * as store from './store';
 import { IPC, TrayItem } from '../shared/types';
 
 let trayWindow: BrowserWindow | null = null;
+let settingsWindow: BrowserWindow | null = null;
 let expanded = false;
 let suspended = false;
 let geometry: Geometry | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
 let collapseTimer: NodeJS.Timeout | null = null;
+let captureTimer: NodeJS.Timeout | null = null;
 
 // 编译后 __dirname = dist/main/main，html 被复制到 dist/renderer/renderer
 const TRAY_HTML = `file://${path.join(__dirname, '../../renderer/renderer/tray.html')}`;
+const SETTINGS_HTML = `file://${path.join(__dirname, '../../renderer/renderer/settings.html')}`;
 
 function createTrayWindow(): void {
   const cfg = store.getConfig();
@@ -54,6 +57,30 @@ function createTrayWindow(): void {
   pushState();
 }
 
+/** 打开设置窗口（普通不透明窗口） */
+function openSettings(): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.focus();
+    return;
+  }
+  if (expanded) collapse();
+  settingsWindow = new BrowserWindow({
+    width: 620, height: 720,
+    title: '复制中转站 · 设置',
+    resizable: false,
+    minimizable: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#0f1117',
+    webPreferences: {
+      preload: path.join(__dirname, 'settingsPreload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  settingsWindow.loadURL(SETTINGS_HTML);
+  settingsWindow.on('closed', () => { settingsWindow = null; });
+}
+
 /** 向渲染进程推送状态 + 条目 */
 function pushState(): void {
   if (!trayWindow || trayWindow.isDestroyed()) return;
@@ -87,10 +114,22 @@ function collapse(instant = false): void {
     trayWindow.setBounds({ x: c.x, y: c.y, width: c.width, height: c.height });
   }
   pushState();
-  // 收起后触发一次剪贴板采集（对照 V52 的 220ms 后 Be()）
-  setTimeout(() => {
-    if (!expanded && store.captureClipboard()) pushState();
-  }, 220);
+  // 采集改由独立轮询 startCapturePolling() 负责，避免"不碰边缘就永不采集"的缺陷
+}
+
+/**
+ * 独立剪贴板采集轮询（修复阶段一的关键缺陷）。
+ * 阶段一只在 collapse() 后采集一次，用户复制后不碰边缘就永远不进托盘。
+ * 这里改为常驻轮询：每 500ms 读一次剪贴板，hash 去重由 store.captureClipboard 负责。
+ * 展开时暂停采集，避免把托盘自身"单击复制"写回的内容又收进去。
+ */
+function startCapturePolling(): void {
+  if (captureTimer) clearInterval(captureTimer);
+  captureTimer = setInterval(() => {
+    if (!trayWindow || trayWindow.isDestroyed()) return;
+    if (expanded) return;             // 展开时不采集，避免自复制循环
+    if (store.captureClipboard()) pushState();
+  }, 500);
 }
 
 /**
@@ -143,7 +182,13 @@ function registerIPC(): void {
   ipcMain.handle(IPC.GET_CONFIG, () => store.getConfig());
   ipcMain.handle(IPC.SET_CONFIG, (_e, patch) => {
     const cfg = store.setConfig(patch);
-    if (geometry) {
+    // 影响几何/位置的字段变化 → 重建托盘窗口（贴边、宽度、高度、跟随显示器）
+    if ('edge' in patch || 'width' in patch || 'heightRatio' in patch || 'scope' in patch) {
+      expanded = false;
+      if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = null; }
+      if (trayWindow && !trayWindow.isDestroyed()) trayWindow.close();
+      createTrayWindow();
+    } else if (geometry) {
       const display = pickDisplay(cfg);
       geometry = computeGeometry(cfg, display);
       if (!expanded && trayWindow) {
@@ -185,6 +230,17 @@ function registerIPC(): void {
   ipcMain.on(IPC.DELETE_ITEM, (_e, id: string) => {
     store.deleteItem(id);
     pushState();
+  });
+
+  ipcMain.on(IPC.ADD_FILES, (_e, files: string[]) => {
+    if (!Array.isArray(files) || files.length === 0) return;
+    store.addFileItem(files);
+    pushState();
+  });
+
+  ipcMain.on(IPC.OPEN_SETTINGS, () => { openSettings(); });
+  ipcMain.on('settings:close', () => {
+    if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.close();
   });
 }
 
@@ -228,6 +284,7 @@ app.whenReady().then(() => {
   createTrayWindow();
   registerIPC();
   startPolling();
+  startCapturePolling();
   registerHotkey();
 
   // 启动时先采集一次剪贴板
@@ -239,5 +296,6 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => { /* 常驻后台，不退出 */ });
 app.on('before-quit', () => {
   if (pollTimer) clearInterval(pollTimer);
+  if (captureTimer) clearInterval(captureTimer);
   globalShortcut.unregisterAll();
 });

@@ -170,13 +170,13 @@
 
 <div class="wrap">
   <div class="hero">
-    <span class="badge">v0.1.0 · 第一阶段已可用</span>
+    <span class="badge">v0.2.0 · 实测修复版</span>
     <h1>复制中转站</h1>
     <p class="lead">鼠标推到屏幕边缘，托盘滑出。复制过的文字和图片自动暂存，单击复制、双击打开。</p>
     <p class="sub">不依赖 uTools 的独立 Windows 桌面应用 · 复刻并改进自「边缘托盘 V52」</p>
     <div class="buttons">
-      <a class="btn btn-primary" href="https://github.com/Erhuolu/clipboard-relay-station/releases/latest/download/clipboard-relay-0.1.0-portable.exe">⬇ 下载便携版</a>
-      <a class="btn btn-ghost" href="https://github.com/Erhuolu/clipboard-relay-station/releases/latest/download/clipboard-relay-0.1.0-setup.exe">下载安装版</a>
+      <a class="btn btn-primary" href="https://github.com/Erhuolu/clipboard-relay-station/releases/latest/download/clipboard-relay-0.2.0-portable.exe">⬇ 下载便携版</a>
+      <a class="btn btn-ghost" href="https://github.com/Erhuolu/clipboard-relay-station/releases/latest/download/clipboard-relay-0.2.0-setup.exe">下载安装版</a>
     </div>
     <div class="hint">也可按 <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd> 随时呼出 · Windows x64</div>
   </div>
@@ -201,9 +201,19 @@
         <p>单击把条目写回剪贴板，双击用系统默认程序打开，右键删除。</p>
       </div>
       <div class="card">
+        <div class="ico">⇩</div>
+        <h3>拖文件进托盘</h3>
+        <p>把桌面或资源管理器里的文件直接拖进托盘，自动暂存，单击复制、双击打开。</p>
+      </div>
+      <div class="card">
+        <div class="ico">⚙</div>
+        <h3>可视化设置面板</h3>
+        <p>贴边方向、宽高、弹出/收起延迟、自动采集、排序都能调，改动即时生效。</p>
+      </div>
+      <div class="card">
         <div class="ico">✓</div>
-        <h3>修掉了 V52 的坑</h3>
-        <p>全屏误判默认关闭，任何全屏软件下边缘触发都正常，不用再去关开关。</p>
+        <h3>修掉了实测的坑</h3>
+        <p>背景不再透光；复制文字立即进托盘；全屏误判默认关闭，边缘触发稳定。</p>
       </div>
     </div>
   </section>
@@ -235,21 +245,21 @@
     <h2 class="sec-title">实现路线</h2>
     <p class="sec-desc">一步步来，每个阶段都配一份讲清原理的学习文档。</p>
     <ul class="road">
+      <li class="done">v0.2.0 · 实测修复
+        <span class="tag">已完成</span>
+        <small>背景透光 / 复制文字采集时机 / 拖入文件 / 可视化设置面板</small>
+      </li>
       <li class="done">阶段一 · 边缘唤出 + 剪贴板暂存闭环
         <span class="tag">已完成</span>
         <small>透明窗口 / 40ms 轮询 / 单击复制 / 双击打开 / Alt+Shift+V 呼出</small>
       </li>
-      <li>阶段二 · 预览窗 + 搜索 + 设置项
+      <li>阶段二 · 预览窗 + 搜索
         <span class="tag todo">待实现</span>
-        <small>空格只读预览、Ctrl+F 即时搜索、宽高/时长/透明度/主题等设置</small>
+        <small>空格只读预览、Ctrl+F 即时搜索、透明度/主题/锁定等更多设置</small>
       </li>
       <li>阶段三 · 托管目录实时映射 + 归档
         <span class="tag todo">待实现</span>
-        <small>V52 最复杂的模块：拖入文件归档、回收站、空目录清理、白名单校验</small>
-      </li>
-      <li>阶段四 · 打包发布与文档完善
-        <span class="tag todo">进行中</span>
-        <small>exe 打包已完成，官网与发布页搭建中</small>
+        <small>V52 最复杂的模块：实时归档、回收站、空目录清理、白名单校验</small>
       </li>
     </ul>
   </section>

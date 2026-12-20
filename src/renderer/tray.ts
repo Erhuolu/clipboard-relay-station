@@ -12,6 +12,9 @@ declare global {
       copyItem: (id: string) => void;
       openItem: (id: string) => void;
       deleteItem: (id: string) => void;
+      addFiles: (files: string[]) => void;
+      getFilePath: (file: File) => string;
+      openSettings: () => void;
       collapse: () => void;
     };
   }
@@ -89,7 +92,35 @@ window.api.onItems(render);
 window.api.getItems().then(render);
 
 document.getElementById('btn-close')?.addEventListener('click', () => window.api.collapse());
+document.getElementById('btn-settings')?.addEventListener('click', () => window.api.openSettings());
 document.getElementById('btn-clear')?.addEventListener('click', async () => {
   const items = await window.api.getItems();
   items.forEach(i => window.api.deleteItem(i.id));
+});
+
+/** 拖文件进托盘：整体作为投放区，拖入时高亮，松手取真实路径发给主进程 */
+let dragDepth = 0;
+document.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  dragDepth++;
+  document.body.classList.add('drag-over');
+});
+document.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) document.body.classList.remove('drag-over');
+});
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+});
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('drag-over');
+  if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+  const paths = Array.from(e.dataTransfer.files)
+    .map(f => window.api.getFilePath(f))
+    .filter(Boolean);
+  if (paths.length) window.api.addFiles(paths);
 });
