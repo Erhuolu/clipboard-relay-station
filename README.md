@@ -4,6 +4,15 @@
 
 本项目复刻并改进自 uTools 插件「边缘托盘 V52」，用 Electron + TypeScript 从零实现，作为学习项目逐步推进。
 
+## 🔗 官网与下载
+
+- **官网**：https://erhuolu.github.io/clipboard-relay-station/
+- **下载**：https://github.com/Erhuolu/clipboard-relay-station/releases/latest
+  - 便携版 `clipboard-relay-*.exe`：双击即用，无需安装
+  - 安装版 `clipboard-relay-*-setup.exe`：常规安装流程
+
+> 应用本体是 Windows 桌面程序，无法在浏览器运行；官网仅作展示与下载入口。
+
 ## 为什么要做这个
 
 V52 的机制很巧妙（透明窗口 + 鼠标轮询实现边缘唤出，无需系统钩子），但它依赖 uTools 容器，且有个坑：全屏判定误伤导致边缘触发失效。本项目把它剥离成独立 exe，并修正这些设计问题。
